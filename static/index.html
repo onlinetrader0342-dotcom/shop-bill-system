@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shop Bill System</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,Arial,sans-serif;background:#f4f5f7;color:#1c1e21}
+  header{background:#14532d;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+  header b{font-size:18px} header small{opacity:.85}
+  main{max-width:720px;margin:0 auto;padding:14px 14px 84px}
+  .card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat b{font-size:20px;display:block} .stat span{color:#666;font-size:13px}
+  label{display:block;font-size:13px;color:#444;margin:10px 0 4px}
+  input,select,textarea{width:100%;padding:11px;border:1px solid #ccc;border-radius:9px;font-size:16px;background:#fff}
+  button{background:#14532d;color:#fff;border:0;border-radius:9px;padding:12px 16px;font-size:16px;width:100%;margin-top:14px;cursor:pointer}
+  button.secondary{background:#e8eaed;color:#1c1e21}
+  nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #ddd;display:flex}
+  nav button{flex:1;background:none;color:#444;border-radius:0;margin:0;padding:12px 2px;font-size:13px}
+  nav button.active{color:#14532d;font-weight:700;border-top:3px solid #14532d}
+  .row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #eee}
+  .row:last-child{border-bottom:0} .muted{color:#777;font-size:13px}
+  .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;background:#e8eaed}
+  .badge.pending{background:#fef3c7;color:#92400e}.badge.issue{background:#dbeafe}.badge.return{background:#fee2e2}.badge.payment{background:#dcfce7}
+  .err{color:#b91c1c;min-height:20px}.ok{color:#14532d;min-height:20px}
+  .hidden{display:none} h3{margin:4px 0 8px}
+</style>
+</head>
+<body>
+<header><div><b>Shop Bill System</b><br><small>Imran Electric Store — Phase 1 Demo</small></div>
+<div id="who" class="hidden"><small id="whoText"></small><br><a href="#" id="logout" style="color:#fff">Logout</a></div></header>
+
+<main>
+  <!-- Login -->
+  <section id="loginView" class="card">
+    <h3>Login</h3>
+    <label>Username</label><input id="username" autocomplete="username">
+    <label>Password</label><input id="password" type="password" autocomplete="current-password">
+    <p class="err" id="loginErr"></p>
+    <button id="loginBtn">Login</button>
+    <p class="muted">Demo: owner / owner123 &nbsp;•&nbsp; staff / staff123</p>
+  </section>
+
+  <div id="app" class="hidden">
+    <!-- Home -->
+    <section data-view="home">
+      <div class="grid">
+        <div class="card stat"><span>Issued today</span><b id="dIssued">-</b></div>
+        <div class="card stat"><span>Payments today</span><b id="dPaid">-</b></div>
+        <div class="card stat"><span>Total udhaar</span><b id="dUdhaar">-</b></div>
+        <div class="card stat"><span>Pending rate entries</span><b id="dPending">-</b></div>
+      </div>
+      <div class="card"><h3>Low stock</h3><div id="lowStock"></div></div>
+      <div class="card"><h3>Recent entries</h3><div id="recent"></div></div>
+    </section>
+
+    <!-- Entry -->
+    <section data-view="entry" class="hidden">
+      <div class="card">
+        <h3>New Entry</h3>
+        <label>Type</label>
+        <select id="eType">
+          <option value="issue">Saman Gaya (Issue)</option>
+          <option value="return">Wapsi (Return)</option>
+          <option value="payment">Payment Mili</option>
+        </select>
+        <label>Customer (Khata)</label><select id="eCustomer"></select>
+        <label>Site / Job (optional)</label><select id="eSite"><option value="">— No site —</option></select>
+        <div id="itemFields">
+          <label>Item (saved list)</label><select id="eItem"><option value="">— Type by hand below —</option></select>
+          <label>Or item name by hand</label><input id="eItemName" placeholder="e.g. Extension Lead">
+          <label>Quantity</label><input id="eQty" type="number" step="any" min="0">
+          <label>Rate (Rs) — owner only can change</label><input id="eRate" type="number" step="any" min="0">
+          <label><input type="checkbox" id="ePending" style="width:auto"> Rate pending (final bill par lagega)</label>
+        </div>
+        <div id="payFields" class="hidden">
+          <label>Amount (Rs)</label><input id="eAmount" type="number" step="any" min="0">
+        </div>
+        <label>Taken by / Paid by (kaun le gaya)</label><input id="ePerson" placeholder="e.g. Aslam (electrician)">
+        <label>Date</label><input id="eDate" type="date">
+        <label>Note</label><input id="eNote">
+        <p class="err" id="eErr"></p><p class="ok" id="eOk"></p>
+        <button id="eSave">Save Entry</button>
+      </div>
+      <div class="card">
+        <h3>New Customer</h3>
+        <label>Name</label><input id="cName"><label>Phone</label><input id="cPhone">
+        <button id="cSave" class="secondary">Add Customer</button>
+        <h3 style="margin-top:18px">New Site / Job</h3>
+        <label>Customer</label><select id="sCustomer"></select>
+        <label>Site name</label><input id="sName" placeholder="e.g. Ahmed House - Mandian">
+        <button id="sSave" class="secondary">Add Site</button>
+      </div>
+    </section>
+
+    <!-- Spot bill -->
+    <section data-view="spot" class="hidden">
+      <div class="card">
+        <h3>Spot Bill (payment clear)</h3>
+        <label>Customer name</label><input id="bName" placeholder="Walk-in Customer">
+        <label>Item</label><select id="bItem"></select>
+        <label>Quantity</label><input id="bQty" type="number" step="any" min="0" value="1">
+        <p class="muted" id="bRate"></p>
+        <label>Taken by</label><input id="bPerson">
+        <p class="err" id="bErr"></p><p class="ok" id="bOk"></p>
+        <button id="bSave">Make Bill + Payment Clear</button>
+      </div>
+    </section>
+
+    <!-- Khata -->
+    <section data-view="khata" class="hidden">
+      <div class="card"><h3>Customers / Khata</h3><div id="custList"></div></div>
+      <div class="card hidden" id="custDetail"></div>
+    </section>
+
+    <!-- Items -->
+    <section data-view="items" class="hidden">
+      <div class="card"><h3>Items &amp; Stock</h3><div id="itemList"></div></div>
+      <div class="card" id="addItemCard">
+        <h3>Add Item (owner only)</h3>
+        <label>Name</label><input id="iName">
+        <label>Unit</label><input id="iUnit" value="pcs">
+        <label>Rate (Rs)</label><input id="iRate" type="number" step="any" min="0">
+        <label>Opening stock</label><input id="iStock" type="number" step="any" min="0" value="0">
+        <p class="err" id="iErr"></p>
+        <button id="iSave">Add Item</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<nav id="tabs" class="hidden">
+  <button data-tab="home" class="active">Home</button>
+  <button data-tab="entry">Entry</button>
+  <button data-tab="spot">Spot Bill</button>
+  <button data-tab="khata">Khata</button>
+  <button data-tab="items">Items</button>
+</nav>
+
+<script>
+const $=id=>document.getElementById(id);
+let token=localStorage.getItem('sbs_token')||'', me=null, customers=[], items=[];
+const rs=n=>'Rs '+Number(n||0).toLocaleString('en-PK');
+async function api(path,opts={}){
+  const r=await fetch(path,{...opts,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.error||'Error '+r.status);
+  return d;
+}
+const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b)});
+
+async function login(){
+  $('loginErr').textContent='';
+  try{
+    const d=await post('/api/login',{username:$('username').value.trim(),password:$('password').value});
+    token=d.token; localStorage.setItem('sbs_token',token); await start();
+  }catch(e){ $('loginErr').textContent=e.message; }
+}
+$('loginBtn').onclick=login;
+$('logout').onclick=e=>{e.preventDefault();localStorage.removeItem('sbs_token');location.reload();};
+
+async function start(){
+  me=await api('/api/me');
+  $('loginView').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('tabs').classList.remove('hidden'); $('who').classList.remove('hidden');
+  $('whoText').textContent=me.username+' ('+me.role+')';
+  $('eDate').value=new Date().toISOString().slice(0,10);
+  if(me.role!=='owner'){ $('addItemCard').classList.add('hidden'); $('eRate').disabled=true; }
+  await refresh();
+}
+async function refresh(){
+  [customers,items]=await Promise.all([api('/api/customers'),api('/api/items')]);
+  const dash=await api('/api/dashboard');
+  $('dIssued').textContent=rs(dash.issued_today); $('dPaid').textContent=rs(dash.paid_today);
+  $('dUdhaar').textContent=rs(dash.total_udhaar); $('dPending').textContent=dash.pending_rate_entries;
+  $('lowStock').innerHTML=dash.low_stock.length?dash.low_stock.map(i=>
+    `<div class="row"><span>${i.name}</span><b>${i.stock} ${i.unit}</b></div>`).join(''):'<p class="muted">No low stock</p>';
+  const recent=await api('/api/entries');
+  $('recent').innerHTML=recent.slice(0,10).map(entryRow).join('')||'<p class="muted">No entries</p>';
+  const custOpts=customers.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+  $('eCustomer').innerHTML=custOpts; $('sCustomer').innerHTML=custOpts; fillSites();
+  const itemOpts=items.map(i=>`<option value="${i.id}">${i.name} — ${rs(i.rate)} (stock ${i.stock})</option>`).join('');
+  $('eItem').innerHTML='<option value="">— Type by hand below —</option>'+itemOpts;
+  $('bItem').innerHTML=itemOpts; showBillRate();
+  $('custList').innerHTML=customers.map(c=>
+    `<div class="row"><span><a href="#" onclick="showCustomer(${c.id});return false">${c.name}</a>
+     ${c.pending_rate_entries?`<span class="badge pending">${c.pending_rate_entries} rate pending</span>`:''}</span>
+     <b>${rs(c.balance)}</b></div>`).join('');
+  $('itemList').innerHTML=items.map(i=>
+    `<div class="row"><span>${i.name}<br><span class="muted">${rs(i.rate)} / ${i.unit}</span></span><b>${i.stock} ${i.unit}</b></div>`).join('');
+}
+function entryRow(e){
+  const label={issue:'Saman Gaya',return:'Wapsi',payment:'Payment'}[e.type];
+  const amt=e.rate_status==='pending'?'<span class="badge pending">Rate pending</span>':rs(e.amount);
+  const fix=(e.rate_status==='pending'&&me&&me.role==='owner')
+    ?` <a href="#" onclick="fixRate(${e.id});return false">Set rate</a>`:'';
+  return `<div class="row"><span><span class="badge ${e.type}">${label}</span>
+    ${e.item_name?e.item_name+' × '+e.qty:''}<br>
+    <span class="muted">${e.entry_date} • ${e.customer_name||''}${e.site_name?' • '+e.site_name:''}
+    ${e.person_name?' • '+e.person_name:''}</span></span><span>${amt}${fix}</span></div>`;
+}
+async function fixRate(id){
+  const rate=prompt('Rate (Rs) for this entry:'); if(!rate) return;
+  try{ await post('/api/entries/'+id+'/fix-rate',{rate:Number(rate)}); await refresh(); }
+  catch(e){ alert(e.message); }
+}
+async function showCustomer(id){
+  const c=await api('/api/customers/'+id);
+  $('custDetail').classList.remove('hidden');
+  $('custDetail').innerHTML=`<h3>${c.name}</h3>
+    <p>Issued ${rs(c.issued)} − Wapsi ${rs(c.returned)} − Paid ${rs(c.paid)} = <b>Balance ${rs(c.balance)}</b>
+    ${c.pending_rate_entries?`<br><span class="badge pending">${c.pending_rate_entries} entries rate pending (balance me nahi)</span>`:''}</p>
+    ${c.sites.map(s=>`<div class="row"><span>Site: ${s.name}</span><b>${rs(s.balance)}</b></div>`).join('')}
+    <h3 style="margin-top:14px">Entries</h3>
+    ${c.entries.map(e=>entryRow({...e,customer_name:c.name})).join('')||'<p class="muted">No entries</p>'}`;
+  $('custDetail').scrollIntoView();
+}
+function fillSites(){
+  const c=customers.find(x=>x.id==$('eCustomer').value);
+  $('eSite').innerHTML='<option value="">— No site —</option>'+
+    (c?c.sites.map(s=>`<option value="${s.id}">${s.name}</option>`).join(''):'');
+}
+$('eCustomer').onchange=fillSites;
+$('eType').onchange=()=>{
+  const pay=$('eType').value==='payment';
+  $('itemFields').classList.toggle('hidden',pay);
+  $('payFields').classList.toggle('hidden',!pay);
+};
+$('eItem').onchange=()=>{
+  const i=items.find(x=>x.id==$('eItem').value);
+  if(i) $('eRate').value=i.rate??'';
+};
+function showBillRate(){
+  const i=items.find(x=>x.id==$('bItem').value);
+  $('bRate').textContent=i?('Rate: '+rs(i.rate)+' / '+i.unit+' • Stock: '+i.stock):'';
+}
+$('bItem').onchange=showBillRate;
+
+$('eSave').onclick=async()=>{
+  $('eErr').textContent='';$('eOk').textContent='';
+  try{
+    await post('/api/entries',{
+      type:$('eType').value, customer_id:Number($('eCustomer').value),
+      site_id:$('eSite').value?Number($('eSite').value):null,
+      item_id:$('eItem').value?Number($('eItem').value):null,
+      item_name:$('eItemName').value.trim(),
+      qty:$('eQty').value?Number($('eQty').value):null,
+      rate:$('eRate').value?Number($('eRate').value):null,
+      rate_pending:$('ePending').checked,
+      amount:$('eAmount').value?Number($('eAmount').value):null,
+      person_name:$('ePerson').value.trim(), entry_date:$('eDate').value,
+      note:$('eNote').value.trim()});
+    $('eOk').textContent='Entry save ho gayi.'; await refresh();
+  }catch(e){ $('eErr').textContent=e.message; }
+};
+$('bSave').onclick=async()=>{
+  $('bErr').textContent='';$('bOk').textContent='';
+  try{
+    const d=await post('/api/spot-bill',{
+      customer_name:$('bName').value.trim()||'Walk-in Customer',
+      lines:[{item_id:Number($('bItem').value),qty:Number($('bQty').value)}],
+      person_name:$('bPerson').value.trim()});
+    $('bOk').textContent='Bill '+d.bill_no+' — Total '+rs(d.total)+' — Payment clear.';
+    await refresh();
+  }catch(e){ $('bErr').textContent=e.message; }
+};
+$('cSave').onclick=async()=>{ try{
+  await post('/api/customers',{name:$('cName').value,phone:$('cPhone').value});
+  $('cName').value='';$('cPhone').value=''; await refresh(); }catch(e){alert(e.message);} };
+$('sSave').onclick=async()=>{ try{
+  await post('/api/sites',{customer_id:Number($('sCustomer').value),name:$('sName').value});
+  $('sName').value=''; await refresh(); }catch(e){alert(e.message);} };
+$('iSave').onclick=async()=>{ $('iErr').textContent=''; try{
+  await post('/api/items',{name:$('iName').value,unit:$('iUnit').value,
+    rate:$('iRate').value?Number($('iRate').value):null,stock:Number($('iStock').value||0)});
+  $('iName').value=''; await refresh(); }catch(e){ $('iErr').textContent=e.message; } };
+
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x===b));
+  document.querySelectorAll('[data-view]').forEach(v=>
+    v.classList.toggle('hidden',v.dataset.view!==b.dataset.tab));
+});
+if(token) start().catch(()=>{localStorage.removeItem('sbs_token');});
+</script>
+</body>
+</html>
