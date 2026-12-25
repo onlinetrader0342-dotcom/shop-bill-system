@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: shop-bill-system
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: "echo stdlib-only-no-build"
+    startCommand: python3 server.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.0"
